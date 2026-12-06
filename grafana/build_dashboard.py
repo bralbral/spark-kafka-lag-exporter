@@ -5,10 +5,10 @@ from pathlib import Path
 
 DS = {"type": "prometheus", "uid": "spark-lag-prometheus"}
 FILTERS = [
-    ("kafka_cluster", "Кластер"),
-    ("consumer_group", "Группа"),
-    ("topic", "Топик"),
-    ("source", "Spark-источник"),
+    ("kafka_cluster", "Kafka cluster"),
+    ("consumer_group", "Consumer group"),
+    ("topic", "Topic"),
+    ("source", "Spark source"),
 ]
 KEY = "kafka_cluster, consumer_group, topic, source"
 SERIES = "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})"
@@ -92,11 +92,11 @@ def dashboard():
     panels = [
         panel(
             9,
-            "Экспортер",
+            "Exporter up",
             "stat",
             (0, 0, 4, 4),
             [query('min(up{job="spark-kafka-lag"})', legend="")],
-            description="Может ли Prometheus опросить экспортер. 0 — недоступен; — нет данных.",
+            description="Whether Prometheus can scrape the exporter. 0 means the scrape failed; a dash means there is no data.",
             fieldConfig=field(thresholds=[(None, "red"), (1, "green")]),
             options={
                 "colorMode": "value",
@@ -108,21 +108,25 @@ def dashboard():
     ]
     for index, (title, expr, hint) in enumerate(
         [
-            ("Источники", f"count({up}) or vector(0)", "В выбранном наборе, по данным экспортера."),
             (
-                "Ошибки опроса",
+                "Sources",
+                f"count({up}) or vector(0)",
+                "Number of monitored sources matching the filters.",
+            ),
+            (
+                "Poll failures",
                 f"count({up} == 0) or vector(0)",
-                "Последний опрос checkpoint или Kafka не удался.",
+                "Sources where the last Kafka or checkpoint poll failed.",
             ),
             (
-                "Без полного lag",
+                "Unknown topic lag",
                 f"count({up} unless on ({KEY}) {lag}) or vector(0)",
-                "Суммарный lag отсутствует: ошибка опроса или есть партиции с неизвестным lag.",
+                "Sources without a topic total because the poll failed or some partition lags are unknown.",
             ),
             (
-                "Известный lag",
+                "Total known lag",
                 f"sum({lag})",
-                "Сумма только по источникам с полными данными. Может быть неполной.",
+                "Sum across sources with complete lag data. This excludes sources with unknown topic lag.",
             ),
         ]
     ):
@@ -154,7 +158,7 @@ def dashboard():
     panels.append(
         panel(
             5,
-            "Топ-12 топиков по lag сейчас",
+            "Top 12 sources by current lag",
             "bargauge",
             (0, 4, 10, 12),
             [query(f"sort_desc(topk(12, {lag}))")],
@@ -163,6 +167,7 @@ def dashboard():
                 "orientation": "horizontal",
                 "displayMode": "gradient",
                 "showUnfilled": True,
+                "text": {"titleSize": 16, "valueSize": 24},
                 "reduceOptions": {"calcs": ["lastNotNull"], "values": False},
             },
         )
@@ -170,7 +175,7 @@ def dashboard():
     panels.append(
         panel(
             6,
-            "Lag во времени · топ-8 на конец периода",
+            "Topic lag over time · top 8 at range end",
             "timeseries",
             (10, 4, 14, 12),
             [
@@ -188,20 +193,20 @@ def dashboard():
     )
 
     table_fields = [
-        ("kafka_cluster", "Кластер"),
-        ("topic", "Топик"),
-        ("consumer_group", "Группа"),
-        ("source", "Spark-источник"),
+        ("kafka_cluster", "Kafka cluster"),
+        ("topic", "Topic"),
+        ("consumer_group", "Consumer group"),
+        ("source", "Spark source"),
         ("Value #B", "Lag"),
-        ("Value #A", "Опрос"),
-        ("Value #C", "Без оффсета"),
-        ("Value #D", "Spark впереди Kafka"),
-        ("Value #E", "С последнего успеха, с"),
+        ("Value #A", "Poll status"),
+        ("Value #C", "Missing offsets"),
+        ("Value #D", "Checkpoint ahead"),
+        ("Value #E", "Poll age (s)"),
     ]
     table_config = field(unit="none")  # Keep exact counts in the table; charts use compact units.
     table_config["overrides"] = [
         {
-            "matcher": {"id": "byName", "options": "Опрос"},
+            "matcher": {"id": "byName", "options": "Poll status"},
             "properties": [
                 {
                     "id": "mappings",
@@ -209,7 +214,7 @@ def dashboard():
                         {
                             "type": "value",
                             "options": {
-                                "0": {"text": "Ошибка", "color": "red"},
+                                "0": {"text": "Failed", "color": "red"},
                                 "1": {"text": "OK", "color": "green"},
                             },
                         }
@@ -222,7 +227,7 @@ def dashboard():
     panels.append(
         panel(
             7,
-            "Все выбранные источники",
+            "All selected sources",
             "table",
             (0, 16, 24, 11),
             [
@@ -235,7 +240,10 @@ def dashboard():
                     ("E", f"time() - {metric('last_success_timestamp_seconds')}"),
                 )
             ],
-            description="Пустой lag означает неизвестный lag, а не ноль. Сортируйте или фильтруйте по колонкам.",
+            description=(
+                "A dash means lag is unknown, not zero. Poll age is the time since the last successful poll. "
+                "Use the column headers to sort or filter the table."
+            ),
             transformations=[
                 {"id": "merge", "options": {}},
                 {
@@ -260,7 +268,7 @@ def dashboard():
     panels.append(
         panel(
             8,
-            "Lag по партициям · топ-24 на конец периода",
+            "Partition lag over time · top 24 at range end",
             "timeseries",
             (0, 27, 24, 12),
             [
@@ -270,7 +278,7 @@ def dashboard():
                     instant=False,
                 )
             ],
-            description="Выберите конкретный топик или источник сверху, чтобы сузить выбор до его партиций.",
+            description="Filter by topic or Spark source to focus on its partitions.",
             fieldConfig=field(lineWidth=2, showPoints="never", spanNulls=False),
             options={
                 "legend": {"displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"]},
@@ -282,11 +290,11 @@ def dashboard():
         "uid": "spark-kafka-lag",
         "title": "Spark · Kafka Lag",
         "schemaVersion": 39,
-        "version": 1,
+        "version": 2,
         "editable": True,
         "refresh": "10s",
         "tags": ["spark", "kafka", "lag"],
-        "description": "Kafka end offset минус offset последнего завершённого микробатча Spark.",
+        "description": "Kafka end offset minus the Spark offset from the latest completed micro-batch.",
         "time": {"from": "now-30m", "to": "now"},
         "templating": {"list": variables()},
         "panels": panels,

@@ -2,7 +2,7 @@
   "uid": "spark-kafka-lag",
   "title": "Spark · Kafka Lag",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "refresh": "10s",
   "tags": [
@@ -10,7 +10,7 @@
     "kafka",
     "lag"
   ],
-  "description": "Kafka end offset минус offset последнего завершённого микробатча Spark.",
+  "description": "Kafka end offset minus the Spark offset from the latest completed micro-batch.",
   "time": {
     "from": "now-30m",
     "to": "now"
@@ -19,7 +19,7 @@
     "list": [
       {
         "name": "kafka_cluster",
-        "label": "Кластер",
+        "label": "Kafka cluster",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -42,7 +42,7 @@
       },
       {
         "name": "consumer_group",
-        "label": "Группа",
+        "label": "Consumer group",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -65,7 +65,7 @@
       },
       {
         "name": "topic",
-        "label": "Топик",
+        "label": "Topic",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -88,7 +88,7 @@
       },
       {
         "name": "source",
-        "label": "Spark-источник",
+        "label": "Spark source",
         "type": "query",
         "datasource": {
           "type": "prometheus",
@@ -114,7 +114,7 @@
   "panels": [
     {
       "id": 9,
-      "title": "Экспортер",
+      "title": "Exporter up",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -141,7 +141,7 @@
           "format": "time_series"
         }
       ],
-      "description": "Может ли Prometheus опросить экспортер. 0 — недоступен; — нет данных.",
+      "description": "Whether Prometheus can scrape the exporter. 0 means the scrape failed; a dash means there is no data.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -181,7 +181,7 @@
     },
     {
       "id": 1,
-      "title": "Источники",
+      "title": "Sources",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -208,7 +208,7 @@
           "format": "time_series"
         }
       ],
-      "description": "В выбранном наборе, по данным экспортера.",
+      "description": "Number of monitored sources matching the filters.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -244,7 +244,7 @@
     },
     {
       "id": 2,
-      "title": "Ошибки опроса",
+      "title": "Poll failures",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -271,7 +271,7 @@
           "format": "time_series"
         }
       ],
-      "description": "Последний опрос checkpoint или Kafka не удался.",
+      "description": "Sources where the last Kafka or checkpoint poll failed.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -311,7 +311,7 @@
     },
     {
       "id": 3,
-      "title": "Без полного lag",
+      "title": "Unknown topic lag",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -338,7 +338,7 @@
           "format": "time_series"
         }
       ],
-      "description": "Суммарный lag отсутствует: ошибка опроса или есть партиции с неизвестным lag.",
+      "description": "Sources without a topic total because the poll failed or some partition lags are unknown.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -378,7 +378,7 @@
     },
     {
       "id": 4,
-      "title": "Известный lag",
+      "title": "Total known lag",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -405,7 +405,7 @@
           "format": "time_series"
         }
       ],
-      "description": "Сумма только по источникам с полными данными. Может быть неполной.",
+      "description": "Sum across sources with complete lag data. This excludes sources with unknown topic lag.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -441,7 +441,7 @@
     },
     {
       "id": 5,
-      "title": "Топ-12 топиков по lag сейчас",
+      "title": "Top 12 sources by current lag",
       "type": "bargauge",
       "datasource": {
         "type": "prometheus",
@@ -501,6 +501,10 @@
         "orientation": "horizontal",
         "displayMode": "gradient",
         "showUnfilled": true,
+        "text": {
+          "titleSize": 16,
+          "valueSize": 24
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -511,7 +515,7 @@
     },
     {
       "id": 6,
-      "title": "Lag во времени · топ-8 на конец периода",
+      "title": "Topic lag over time · top 8 at range end",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -568,7 +572,7 @@
     },
     {
       "id": 7,
-      "title": "Все выбранные источники",
+      "title": "All selected sources",
       "type": "table",
       "datasource": {
         "type": "prometheus",
@@ -647,7 +651,7 @@
           "format": "table"
         }
       ],
-      "description": "Пустой lag означает неизвестный lag, а не ноль. Сортируйте или фильтруйте по колонкам.",
+      "description": "A dash means lag is unknown, not zero. Poll age is the time since the last successful poll. Use the column headers to sort or filter the table.",
       "transformations": [
         {
           "id": "merge",
@@ -671,15 +675,15 @@
               "Value #E": 8
             },
             "renameByName": {
-              "kafka_cluster": "Кластер",
-              "topic": "Топик",
-              "consumer_group": "Группа",
-              "source": "Spark-источник",
+              "kafka_cluster": "Kafka cluster",
+              "topic": "Topic",
+              "consumer_group": "Consumer group",
+              "source": "Spark source",
               "Value #B": "Lag",
-              "Value #A": "Опрос",
-              "Value #C": "Без оффсета",
-              "Value #D": "Spark впереди Kafka",
-              "Value #E": "С последнего успеха, с"
+              "Value #A": "Poll status",
+              "Value #C": "Missing offsets",
+              "Value #D": "Checkpoint ahead",
+              "Value #E": "Poll age (s)"
             }
           }
         }
@@ -697,7 +701,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Опрос"
+              "options": "Poll status"
             },
             "properties": [
               {
@@ -707,7 +711,7 @@
                     "type": "value",
                     "options": {
                       "0": {
-                        "text": "Ошибка",
+                        "text": "Failed",
                         "color": "red"
                       },
                       "1": {
@@ -742,7 +746,7 @@
     },
     {
       "id": 8,
-      "title": "Lag по партициям · топ-24 на конец периода",
+      "title": "Partition lag over time · top 24 at range end",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -769,7 +773,7 @@
           "format": "time_series"
         }
       ],
-      "description": "Выберите конкретный топик или источник сверху, чтобы сузить выбор до его партиций.",
+      "description": "Filter by topic or Spark source to focus on its partitions.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",

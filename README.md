@@ -154,7 +154,13 @@ spark_kafka_source_up == 0
 
 Also monitor `up{job="spark-kafka-lag"}` to tell whether Prometheus can reach the exporter itself.
 
-The [Spark · Kafka Lag dashboard](grafana/dashboards/spark-kafka-lag.json) includes multi-select filters for Kafka cluster, group label, topic, and Spark source. It shows the top 12 lagging sources, lag history, a sortable table of all selected sources, and a chart for the most delayed partitions. To import it into another Grafana instance, use a Prometheus data source with UID `spark-lag-prometheus` or replace that UID in the JSON. To change the provisioned dashboard, edit [`grafana/build_dashboard.py`](grafana/build_dashboard.py) and run `python3 grafana/build_dashboard.py`.
+### Grafana dashboard
+
+The [Spark · Kafka Lag dashboard](grafana/dashboards/spark-kafka-lag.json) includes multi-select filters for Kafka cluster, group label, topic, and Spark source. It shows the top 12 lagging sources, lag history, a sortable table of all selected sources, and a chart for the most delayed partitions.
+
+![Grafana dashboard from the Docker Compose demo showing Kafka lag by topic and partition for orders, payments, and clicks](docs/images/grafana-dashboard.png)
+
+To import it into another Grafana instance, use a Prometheus data source with UID `spark-lag-prometheus` or replace that UID in the JSON. To change the provisioned dashboard, edit [`grafana/build_dashboard.py`](grafana/build_dashboard.py) and run `python3 grafana/build_dashboard.py`.
 
 ## Development and tests
 
