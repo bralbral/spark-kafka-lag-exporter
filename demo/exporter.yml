@@ -1,0 +1,28 @@
+exporter:
+  poll_interval_seconds: 2
+  kafka_timeout_seconds: 5
+
+kafka_clusters:
+  demo-kafka:
+    bootstrap_servers: "${DEMO_KAFKA_BOOTSTRAP}"
+    security_protocol: SASL_PLAINTEXT
+    sasl_mechanism: PLAIN
+    sasl_username: "${DEMO_KAFKA_USERNAME}"
+    sasl_password: "${DEMO_KAFKA_PASSWORD}"
+
+sources:
+  orders:
+    kafka: demo-kafka
+    topic: orders.raw
+    checkpoint: ./checkpoints/orders
+    consumer_group: spark-orders
+  payments:
+    kafka: demo-kafka
+    topic: payments.raw
+    checkpoint: ./checkpoints/payments
+    consumer_group: spark-payments
+  clicks:
+    kafka: demo-kafka
+    topic: clicks.raw
+    checkpoint: ./checkpoints/clicks
+    consumer_group: spark-clicks

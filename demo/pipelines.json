@@ -1,0 +1,5 @@
+[
+  {"name": "orders", "partitions": 3, "events_per_second": 12, "max_offsets_per_trigger": 150},
+  {"name": "payments", "partitions": 4, "events_per_second": 20, "max_offsets_per_trigger": 80},
+  {"name": "clicks", "partitions": 6, "events_per_second": 40, "max_offsets_per_trigger": 60}
+]

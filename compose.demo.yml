@@ -1,0 +1,99 @@
+# Use with compose.yml. Kafka is only exposed on the internal Docker network.
+x-demo-env: &demo-env
+  DEMO_KAFKA_BOOTSTRAP: kafka:9092
+  DEMO_KAFKA_USERNAME: demo
+  DEMO_KAFKA_PASSWORD: demo-password
+
+services:
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:29093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: "SASL_PLAINTEXT://:9092,CONTROLLER://:29093"
+      KAFKA_ADVERTISED_LISTENERS: "SASL_PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "SASL_PLAINTEXT:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: SASL_PLAINTEXT
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+      KAFKA_OPTS: "-Djava.security.auth.login.config=/demo/kafka-jaas.conf"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - ./demo:/demo:ro
+      - demo_kafka_data:/var/lib/kafka/data
+
+  demo-init:
+    image: ${EXPORTER_IMAGE:-spark-kafka-lag:local}
+    build: .
+    user: "0:0"
+    init: true
+    entrypoint: ["python", "/demo/traffic.py", "init"]
+    environment: *demo-env
+    depends_on:
+      kafka:
+        condition: service_started
+    volumes:
+      - ./demo:/demo:ro
+      - demo_checkpoints:/checkpoints
+
+  generator:
+    image: ${EXPORTER_IMAGE:-spark-kafka-lag:local}
+    build: .
+    init: true
+    restart: unless-stopped
+    entrypoint: ["python", "/demo/traffic.py", "produce"]
+    environment: *demo-env
+    depends_on:
+      demo-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./demo:/demo:ro
+
+  spark:
+    image: spark:3.5.8-python3
+    user: "185:0"
+    init: true
+    restart: unless-stopped
+    entrypoint: ["/opt/spark/bin/spark-submit"]
+    command:
+      - --master
+      - local[4]
+      - --driver-memory
+      - 1g
+      - --conf
+      - spark.jars.ivy=/tmp/spark-ivy
+      - --conf
+      - spark.jars.ivySettings=/demo/ivysettings.xml
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.8
+      - /demo/stream.py
+    environment:
+      <<: *demo-env
+      SPARK_LOCAL_IP: 127.0.0.1
+    depends_on:
+      demo-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./demo:/demo:ro
+      - demo_checkpoints:/checkpoints
+
+  exporter:
+    environment: *demo-env
+    depends_on:
+      demo-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./demo/exporter.yml:/config/config.yml:ro
+      - demo_checkpoints:/config/checkpoints:ro
+
+  prometheus:
+    volumes:
+      - ./demo/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+volumes:
+  demo_kafka_data:
+  demo_checkpoints:

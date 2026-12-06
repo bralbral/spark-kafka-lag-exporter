@@ -1,0 +1,46 @@
+exporter:
+  listen_host: 0.0.0.0
+  listen_port: 9469
+  poll_interval_seconds: 15  # интервал по умолчанию для всех источников
+  kafka_timeout_seconds: 5
+  s3_timeout_seconds: 5
+  max_workers: 8
+
+kafka_clusters:
+  dev:
+    bootstrap_servers: "localhost:9092" # в Compose задайте адрес, доступный из контейнера
+    security_protocol: PLAINTEXT
+  # prod:
+  #   bootstrap_servers: ["kafka-1.example.net:9092", "kafka-2.example.net:9092"]
+  #   security_protocol: SASL_PLAINTEXT  # или SASL_SSL при включённом TLS на брокере
+  #   sasl_mechanism: SCRAM-SHA-512      # PLAIN, SCRAM-SHA-256 или SCRAM-SHA-512
+  #   sasl_username: "${PROD_KAFKA_USERNAME}"
+  #   sasl_password: "${PROD_KAFKA_PASSWORD}"
+  #   ssl_ca_location: /etc/ssl/certs/kafka-ca.pem  # только для SSL/SASL_SSL, если CA свой
+
+sources:
+  local_orders:
+    kafka: dev
+    topic: orders.raw
+    checkpoint: ./checkpoints/orders
+    consumer_group: spark-orders-local
+    # poll_interval_seconds: 5  # переопределение для этого источника
+    labels:
+      environment: dev
+      team: data
+  # prod_payments:
+  #   kafka: prod
+  #   topic: payments.raw
+  #   checkpoint: s3a://spark-checkpoints/prod/payments
+  #   consumer_group: spark-payments-prod
+  #   source_index: 0                   # индекс источника в offsets/<batch>, начиная с 0
+  #   isolation_level: read_uncommitted # как kafka.isolation.level в Spark
+  #   partitions: [0, 1]               # только если Spark использует assign; по умолчанию все
+  #   labels:
+  #     environment: prod
+  #     team: data
+  #   s3:
+  #     region_name: eu-central-1
+  #     # profile_name: staging       # при использовании AWS-профиля
+  #     # endpoint_url: https://minio.example.net
+  #     # addressing_style: path     # для MinIO и других S3-совместимых хранилищ при необходимости

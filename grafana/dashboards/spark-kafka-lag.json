@@ -1,0 +1,801 @@
+{
+  "uid": "spark-kafka-lag",
+  "title": "Spark · Kafka Lag",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "10s",
+  "tags": [
+    "spark",
+    "kafka",
+    "lag"
+  ],
+  "description": "Kafka end offset минус offset последнего завершённого микробатча Spark.",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "kafka_cluster",
+        "label": "Кластер",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "spark-lag-prometheus"
+        },
+        "query": {
+          "query": "label_values(spark_kafka_source_up, kafka_cluster)",
+          "refId": "var-kafka_cluster"
+        },
+        "definition": "label_values(spark_kafka_source_up, kafka_cluster)",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1,
+        "sort": 1
+      },
+      {
+        "name": "consumer_group",
+        "label": "Группа",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "spark-lag-prometheus"
+        },
+        "query": {
+          "query": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\"}, consumer_group)",
+          "refId": "var-consumer_group"
+        },
+        "definition": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\"}, consumer_group)",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1,
+        "sort": 1
+      },
+      {
+        "name": "topic",
+        "label": "Топик",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "spark-lag-prometheus"
+        },
+        "query": {
+          "query": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\"}, topic)",
+          "refId": "var-topic"
+        },
+        "definition": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\"}, topic)",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1,
+        "sort": 1
+      },
+      {
+        "name": "source",
+        "label": "Spark-источник",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "spark-lag-prometheus"
+        },
+        "query": {
+          "query": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\"}, source)",
+          "refId": "var-source"
+        },
+        "definition": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\"}, source)",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 1,
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 9,
+      "title": "Экспортер",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "min(up{job=\"spark-kafka-lag\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "description": "Может ли Prometheus опросить экспортер. 0 — недоступен; — нет данных.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 1,
+      "title": "Источники",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "count(max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})) or vector(0)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "description": "В выбранном наборе, по данным экспортера.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Ошибки опроса",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "count(max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}) == 0) or vector(0)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "description": "Последний опрос checkpoint или Kafka не удался.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Без полного lag",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "count(max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}) unless on (kafka_cluster, consumer_group, topic, source) max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})) or vector(0)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "description": "Суммарный lag отсутствует: ошибка опроса или есть партиции с неизвестным lag.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Известный lag",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "sum(max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "description": "Сумма только по источникам с полными данными. Может быть неполной.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Топ-12 топиков по lag сейчас",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 10,
+        "h": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "sort_desc(topk(12, max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})))",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1000
+              },
+              {
+                "color": "red",
+                "value": 10000
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Lag во времени · топ-8 на конец периода",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 4,
+        "w": 14,
+        "h": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}) and on (kafka_cluster, consumer_group, topic, source) topk(8, max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"} @ end()))",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Все выбранные источники",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 11
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "B",
+          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "C",
+          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_partitions_without_checkpoint{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "D",
+          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_partitions_checkpoint_ahead{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "E",
+          "expr": "time() - max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_last_success_timestamp_seconds{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "description": "Пустой lag означает неизвестный lag, а не ноль. Сортируйте или фильтруйте по колонкам.",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "kafka_cluster": 0,
+              "topic": 1,
+              "consumer_group": 2,
+              "source": 3,
+              "Value #B": 4,
+              "Value #A": 5,
+              "Value #C": 6,
+              "Value #D": 7,
+              "Value #E": 8
+            },
+            "renameByName": {
+              "kafka_cluster": "Кластер",
+              "topic": "Топик",
+              "consumer_group": "Группа",
+              "source": "Spark-источник",
+              "Value #B": "Lag",
+              "Value #A": "Опрос",
+              "Value #C": "Без оффсета",
+              "Value #D": "Spark впереди Kafka",
+              "Value #E": "С последнего успеха, с"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Опрос"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Ошибка",
+                        "color": "red"
+                      },
+                      "1": {
+                        "text": "OK",
+                        "color": "green"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "enablePagination": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Lag",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "title": "Lag по партициям · топ-24 на конец периода",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "spark-lag-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "spark-lag-prometheus"
+          },
+          "editorMode": "code",
+          "refId": "A",
+          "expr": "max by (kafka_cluster, consumer_group, topic, source, partition) (spark_kafka_partition_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}) and on (kafka_cluster, consumer_group, topic, source, partition) topk(24, max by (kafka_cluster, consumer_group, topic, source, partition) (spark_kafka_partition_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"} @ end()))",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}}) / p{{partition}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "description": "Выберите конкретный топик или источник сверху, чтобы сузить выбор до его партиций.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "—",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
