@@ -12,17 +12,11 @@ kafka_clusters:
 
 sources:
   orders:
-    kafka: demo-kafka
     topic: orders.raw
     checkpoint: ./checkpoints/orders
-    consumer_group: spark-orders
   payments:
-    kafka: demo-kafka
     topic: payments.raw
     checkpoint: ./checkpoints/payments
-    consumer_group: spark-payments
   clicks:
-    kafka: demo-kafka
     topic: clicks.raw
     checkpoint: ./checkpoints/clicks
-    consumer_group: spark-clicks

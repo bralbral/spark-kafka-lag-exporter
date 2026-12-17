@@ -32,14 +32,14 @@ def main() -> int:
         return 0
 
     settings = config.exporter
-    used_clusters = {source.kafka for source in config.sources.values()}
+    used_clusters = {config.cluster_for(source) for source in config.sources.values()}
     try:
         admins = {name: make_admin(config.kafka_clusters[name]) for name in sorted(used_clusters)}
         checkpoints = {
             name: make_checkpoint(source, args.config.resolve().parent, settings.s3_timeout_seconds)
             for name, source in config.sources.items()
         }
-        collector = LagCollector(config.sources)
+        collector = LagCollector(config)
         registry = CollectorRegistry()
         registry.register(collector)
         server, thread = start_http_server(settings.listen_port, settings.listen_host, registry)

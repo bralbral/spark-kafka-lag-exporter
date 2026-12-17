@@ -31,7 +31,7 @@ docker compose -p spark-lag-demo -f compose.yml -f compose.demo.yml \
   --profile monitoring up -d --build
 ```
 
-On the first run, Docker downloads the images and Spark downloads its Kafka connector from Maven Central. The generator writes JSON records, and Spark 3.5.8 transforms them and writes the results back to the **same broker**. Spark writes a real checkpoint for each query; the exporter mounts the checkpoint volume read-only.
+On the first run, Docker downloads the images and Spark downloads its Kafka connector from Maven Central. The generator writes JSON records, and Spark 3.5.8 transforms them and writes the results back to the **same broker**. Spark writes a real checkpoint for each query; the exporter mounts the checkpoint volume read-only. The output topics below are created and used by the demo pipeline only. The exporter monitors the input topics and does not need to know where Spark writes its output.
 
 | Input topic | Output topic | Partitions |
 | --- | --- | ---: |
@@ -79,35 +79,25 @@ The base [`compose.yml`](compose.yml) does not start Kafka or Spark. Add `--prof
 
 ### Configuration
 
-Each entry under `sources` describes one input topic for one Spark query. A single exporter can monitor multiple queries and Kafka clusters:
+Configure the Kafka connection once. For each Spark query you want to monitor, enter the **input topic** and the **checkpoint directory**. No output topic or consumer group is needed:
 
 ```yaml
-exporter:
-  poll_interval_seconds: 15
-
 kafka_clusters:
-  production:
-    bootstrap_servers: [kafka-1.example.net:9092, kafka-2.example.net:9092]
-    security_protocol: SASL_PLAINTEXT
-    sasl_mechanism: SCRAM-SHA-512
-    sasl_username: "${PROD_KAFKA_USERNAME}"
-    sasl_password: "${PROD_KAFKA_PASSWORD}"
+  local:
+    bootstrap_servers: kafka:9092
 
 sources:
   orders:
-    kafka: production
     topic: orders.raw
-    checkpoint: s3a://spark-checkpoints/prod/orders
-    consumer_group: spark-orders
-    poll_interval_seconds: 5
-    labels:
-      team: data
+    checkpoint: ./checkpoints/orders
 ```
+
+`orders` is just the name of this monitoring entry. Use separate names if two Spark queries read the same topic with different checkpoints. If you configure multiple Kafka clusters, add `kafka: <cluster-name>` to each entry; with just one cluster that field is optional. See [`config.example.yml`](config.example.yml) for SASL and S3 examples.
 
 - **Kafka connection:** `bootstrap_servers` accepts one or more broker addresses. Supported protocols are `PLAINTEXT`, `SSL`, `SASL_PLAINTEXT`, and `SASL_SSL`. SASL supports `PLAIN`, `SCRAM-SHA-256`, and `SCRAM-SHA-512`. Prefer `SASL_SSL` for production because `SASL_PLAINTEXT` does not encrypt traffic. The exporter needs Kafka `Describe` permission on the input topics, not consumer group access. Mount a custom CA if needed and use its container path in `ssl_ca_location`.
 - **Checkpoint:** point to the **root** of `checkpointLocation`, not `offsets/`. Use an absolute local path, a path relative to the exporter YAML, `file:///...`, `s3://bucket/prefix`, or `s3a://bucket/prefix`. For S3, the exporter uses boto3's standard AWS credential chain and needs `s3:ListBucket` for the `commits/` prefix and `s3:GetObject` for `offsets/*`. For a compatible service such as MinIO, set `s3.endpoint_url` and, if needed, `s3.addressing_style: path`.
-- **Source and partitions:** `source_index` is the zero-based position of the Kafka source in `offsets/N`, excluding the version and metadata lines. If one Spark source reads multiple topics, add a separate exporter entry per topic, with the same `source_index`. By default, all partitions of the configured topic are monitored, including newly added partitions. Set `partitions: [0, 1]` only if Spark uses an explicit partition assignment and you want to monitor that subset.
-- **Labels:** `source`, `kafka_cluster`, and `topic` come from the config. `consumer_group` is a Prometheus label only and defaults to the source name; a matching Kafka group is not required. Use `labels` for extra dimensions such as `team` or `environment`.
+- **Topic lookup and partitions:** The exporter finds the configured topic in the Spark checkpoint automatically. If that exact topic appears in multiple Spark sources in the same checkpoint, set `source_index` to the zero-based position of the desired source in `offsets/N` (excluding the version and metadata lines). To monitor multiple topics from one Spark query, add an entry per topic with the same checkpoint path. All partitions are monitored by default, including new ones. Set `partitions: [0, 1]` if Spark uses an explicit partition assignment and you want to monitor only that subset.
+- **Labels:** `source` is the entry name under `sources`; `kafka_cluster` and `topic` identify the Kafka input. Use `labels` for optional dimensions such as `team` or `environment`. When upgrading from an earlier version, remove the old `consumer_group` field from each source and update any PromQL that filters on it; if you need that label for your own queries, put it under `labels`.
 - **Polling:** `exporter.poll_interval_seconds` defaults to `15`. Override it with `sources.<name>.poll_interval_seconds` (range: `0.1`–`86400` seconds). The first poll is queued at startup. If a poll is still queued or running when the next one is due, that tick is skipped. `max_workers` limits concurrent polls. Prometheus `scrape_interval` is separate: it controls how often Prometheus collects the latest snapshot, not how often the exporter talks to Kafka.
 
 ### Docker paths, networking, and credentials
@@ -148,7 +138,7 @@ An unknown lag is **not** reported as zero. If there is no completed batch or a 
 spark_kafka_checkpoint_offset{topic="orders.raw", partition="0"}
 spark_kafka_end_offset{topic="orders.raw", partition="0"}
 spark_kafka_partition_lag{topic="orders.raw"}
-spark_kafka_topic_lag{kafka_cluster="production"}
+spark_kafka_topic_lag{kafka_cluster="local"}
 spark_kafka_source_up == 0
 ```
 
@@ -156,9 +146,11 @@ Also monitor `up{job="spark-kafka-lag"}` to tell whether Prometheus can reach th
 
 ### Grafana dashboard
 
-The [Spark · Kafka Lag dashboard](grafana/dashboards/spark-kafka-lag.json) includes multi-select filters for Kafka cluster, group label, topic, and Spark source. It shows the top 12 lagging sources, lag history, a sortable table of all selected sources, and a chart for the most delayed partitions.
+The [Spark · Kafka Lag dashboard](grafana/dashboards/spark-kafka-lag.json) includes multi-select filters for Kafka cluster, topic, and Spark source. It shows the top 12 lagging sources, lag history, a sortable table of all selected sources, and a chart for the most delayed partitions.
 
 ![Grafana dashboard from the Docker Compose demo showing Kafka lag by topic and partition for orders, payments, and clicks](docs/images/grafana-dashboard.png)
+
+*The screenshot shows an earlier layout with a consumer group column. The current dashboard does not use consumer groups.*
 
 To import it into another Grafana instance, use a Prometheus data source with UID `spark-lag-prometheus` or replace that UID in the JSON. To change the provisioned dashboard, edit [`grafana/build_dashboard.py`](grafana/build_dashboard.py) and run `python3 grafana/build_dashboard.py`.
 

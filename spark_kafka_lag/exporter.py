@@ -48,14 +48,14 @@ class SourceState:
 
 
 class LagCollector:
-    def __init__(self, sources: dict[str, SourceConfig]) -> None:
+    def __init__(self, config: Config) -> None:
+        sources = config.sources
         extra = sorted({label for source in sources.values() for label in source.labels})
         self.label_names = [*BASE_LABELS, *extra]
         self.labels = {
             name: [
                 name,
-                source.kafka,
-                source.consumer_group or name,
+                config.cluster_for(source),
                 source.topic,
                 *(source.labels.get(label, "") for label in extra),
             ]
@@ -172,7 +172,7 @@ def run_polls(
                         name,
                         source,
                         checkpoints[name],
-                        admins[source.kafka],
+                        admins[config.cluster_for(source)],
                         settings.kafka_timeout_seconds,
                         collector,
                     )

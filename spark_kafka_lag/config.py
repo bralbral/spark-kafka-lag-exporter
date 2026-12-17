@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-BASE_LABELS = ("source", "kafka_cluster", "consumer_group", "topic")
+BASE_LABELS = ("source", "kafka_cluster", "topic")
 RESERVED_LABELS = {*BASE_LABELS, "partition", "job", "instance"}
 ENV_VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 LABEL_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
@@ -75,11 +75,10 @@ class S3Config(Settings):
 
 
 class SourceConfig(Settings):
-    kafka: Text
+    kafka: Text | None = None
     topic: Text
     checkpoint: Text
-    source_index: int = Field(default=0, ge=0)
-    consumer_group: Text | None = None
+    source_index: int | None = Field(default=None, ge=0)
     poll_interval_seconds: PollInterval | None = None
     partitions: Annotated[list[Partition], Field(min_length=1)] | None = None
     isolation_level: Literal["read_uncommitted", "read_committed"] = "read_uncommitted"
@@ -134,11 +133,17 @@ class Config(Settings):
     @model_validator(mode="after")
     def validate_cluster_references(self) -> Self:
         for name, source in self.sources.items():
-            if source.kafka not in self.kafka_clusters:
+            if source.kafka is None and len(self.kafka_clusters) > 1:
                 raise ValueError(
-                    f"source {name!r} refers to unknown Kafka cluster {source.kafka!r}"
+                    f"source {name!r} must set kafka when multiple clusters are configured"
                 )
+            cluster = self.cluster_for(source)
+            if cluster not in self.kafka_clusters:
+                raise ValueError(f"source {name!r} refers to unknown Kafka cluster {cluster!r}")
         return self
+
+    def cluster_for(self, source: SourceConfig) -> str:
+        return source.kafka if source.kafka is not None else next(iter(self.kafka_clusters))
 
 
 def expand_env(value: object) -> object:

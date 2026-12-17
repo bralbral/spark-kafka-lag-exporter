@@ -29,7 +29,7 @@ def test_latest_completed_batch_not_latest_offsets(tmp_path: Path):
     (commits / "1000").mkdir()
     (offsets / "10").write_text('v1\n{}\n-\n{"orders":{"0":4,"2":0},"other":{"0":5}}')
     (offsets / "11").write_text('v1\n{}\n-\n{"orders":{"0":900,"2":0}}')
-    assert read_committed_offsets(LocalCheckpoint(tmp_path), "orders", 1) == (10, {0: 4, 2: 0})
+    assert read_committed_offsets(LocalCheckpoint(tmp_path), "orders") == (10, {0: 4, 2: 0})
 
 
 def test_missing_commit_or_matching_offsets(tmp_path):
@@ -75,6 +75,21 @@ def test_retry_when_spark_rotates_log():
 def test_reject_invalid_source_offsets(text, index, error):
     with pytest.raises(CheckpointError, match=error):
         parse_offsets(text, "orders", index)
+
+
+def test_auto_select_topic_ignores_other_offsets():
+    text = 'v1\n{}\n{"logOffset":8}\n{"payments":{"0":22}}\n{"orders":{"0":4}}\n'
+    assert parse_offsets(text, "orders") == {0: 4}
+    with pytest.raises(CheckpointError, match="no Kafka offsets for topic 'unknown' in checkpoint"):
+        parse_offsets(text, "unknown")
+
+
+def test_duplicate_topic_requires_explicit_source_index():
+    text = 'v1\n{}\n{"orders":{"0":4}}\n{"orders":{"0":9}}'
+    with pytest.raises(CheckpointError, match="matches multiple Spark sources; set source_index"):
+        parse_offsets(text, "orders")
+    assert parse_offsets(text, "orders", 0) == {0: 4}
+    assert parse_offsets(text, "orders", 1) == {0: 9}
 
 
 def test_paginated_s3_checkpoint_from_s3a_uri(tmp_path):

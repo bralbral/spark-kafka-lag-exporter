@@ -2,7 +2,7 @@
   "uid": "spark-kafka-lag",
   "title": "Spark · Kafka Lag",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "editable": true,
   "refresh": "10s",
   "tags": [
@@ -41,29 +41,6 @@
         "sort": 1
       },
       {
-        "name": "consumer_group",
-        "label": "Consumer group",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "spark-lag-prometheus"
-        },
-        "query": {
-          "query": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\"}, consumer_group)",
-          "refId": "var-consumer_group"
-        },
-        "definition": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\"}, consumer_group)",
-        "multi": true,
-        "includeAll": true,
-        "allValue": ".*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "refresh": 1,
-        "sort": 1
-      },
-      {
         "name": "topic",
         "label": "Topic",
         "type": "query",
@@ -72,10 +49,10 @@
           "uid": "spark-lag-prometheus"
         },
         "query": {
-          "query": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\"}, topic)",
+          "query": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\"}, topic)",
           "refId": "var-topic"
         },
-        "definition": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\"}, topic)",
+        "definition": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\"}, topic)",
         "multi": true,
         "includeAll": true,
         "allValue": ".*",
@@ -95,10 +72,10 @@
           "uid": "spark-lag-prometheus"
         },
         "query": {
-          "query": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\"}, source)",
+          "query": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\"}, source)",
           "refId": "var-source"
         },
-        "definition": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\"}, source)",
+        "definition": "label_values(spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\"}, source)",
         "multi": true,
         "includeAll": true,
         "allValue": ".*",
@@ -201,7 +178,7 @@
           },
           "editorMode": "code",
           "refId": "A",
-          "expr": "count(max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})) or vector(0)",
+          "expr": "count(max by (kafka_cluster, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"})) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -264,7 +241,7 @@
           },
           "editorMode": "code",
           "refId": "A",
-          "expr": "count(max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}) == 0) or vector(0)",
+          "expr": "count(max by (kafka_cluster, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"}) == 0) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -331,7 +308,7 @@
           },
           "editorMode": "code",
           "refId": "A",
-          "expr": "count(max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}) unless on (kafka_cluster, consumer_group, topic, source) max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})) or vector(0)",
+          "expr": "count(max by (kafka_cluster, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"}) unless on (kafka_cluster, topic, source) max by (kafka_cluster, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"})) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -398,7 +375,7 @@
           },
           "editorMode": "code",
           "refId": "A",
-          "expr": "sum(max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}))",
+          "expr": "sum(max by (kafka_cluster, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"}))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -461,8 +438,8 @@
           },
           "editorMode": "code",
           "refId": "A",
-          "expr": "sort_desc(topk(12, max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})))",
-          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "expr": "sort_desc(topk(12, max by (kafka_cluster, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"})))",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} ({{source}})",
           "instant": true,
           "range": false,
           "format": "time_series"
@@ -535,8 +512,8 @@
           },
           "editorMode": "code",
           "refId": "A",
-          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}) and on (kafka_cluster, consumer_group, topic, source) topk(8, max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"} @ end()))",
-          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "expr": "max by (kafka_cluster, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"}) and on (kafka_cluster, topic, source) topk(8, max by (kafka_cluster, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"} @ end()))",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} ({{source}})",
           "instant": false,
           "range": true,
           "format": "time_series"
@@ -592,8 +569,8 @@
           },
           "editorMode": "code",
           "refId": "A",
-          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
-          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "expr": "max by (kafka_cluster, topic, source) (spark_kafka_source_up{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} ({{source}})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -605,8 +582,8 @@
           },
           "editorMode": "code",
           "refId": "B",
-          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
-          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "expr": "max by (kafka_cluster, topic, source) (spark_kafka_topic_lag{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} ({{source}})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -618,8 +595,8 @@
           },
           "editorMode": "code",
           "refId": "C",
-          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_partitions_without_checkpoint{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
-          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "expr": "max by (kafka_cluster, topic, source) (spark_kafka_partitions_without_checkpoint{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} ({{source}})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -631,8 +608,8 @@
           },
           "editorMode": "code",
           "refId": "D",
-          "expr": "max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_partitions_checkpoint_ahead{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
-          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "expr": "max by (kafka_cluster, topic, source) (spark_kafka_partitions_checkpoint_ahead{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} ({{source}})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -644,8 +621,8 @@
           },
           "editorMode": "code",
           "refId": "E",
-          "expr": "time() - max by (kafka_cluster, consumer_group, topic, source) (spark_kafka_last_success_timestamp_seconds{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"})",
-          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})",
+          "expr": "time() - max by (kafka_cluster, topic, source) (spark_kafka_last_success_timestamp_seconds{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"})",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} ({{source}})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -666,18 +643,16 @@
             "indexByName": {
               "kafka_cluster": 0,
               "topic": 1,
-              "consumer_group": 2,
-              "source": 3,
-              "Value #B": 4,
-              "Value #A": 5,
-              "Value #C": 6,
-              "Value #D": 7,
-              "Value #E": 8
+              "source": 2,
+              "Value #B": 3,
+              "Value #A": 4,
+              "Value #C": 5,
+              "Value #D": 6,
+              "Value #E": 7
             },
             "renameByName": {
               "kafka_cluster": "Kafka cluster",
               "topic": "Topic",
-              "consumer_group": "Consumer group",
               "source": "Spark source",
               "Value #B": "Lag",
               "Value #A": "Poll status",
@@ -766,8 +741,8 @@
           },
           "editorMode": "code",
           "refId": "A",
-          "expr": "max by (kafka_cluster, consumer_group, topic, source, partition) (spark_kafka_partition_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"}) and on (kafka_cluster, consumer_group, topic, source, partition) topk(24, max by (kafka_cluster, consumer_group, topic, source, partition) (spark_kafka_partition_lag{kafka_cluster=~\"${kafka_cluster}\",consumer_group=~\"${consumer_group}\",topic=~\"${topic}\",source=~\"${source}\"} @ end()))",
-          "legendFormat": "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}}) / p{{partition}}",
+          "expr": "max by (kafka_cluster, topic, source, partition) (spark_kafka_partition_lag{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"}) and on (kafka_cluster, topic, source, partition) topk(24, max by (kafka_cluster, topic, source, partition) (spark_kafka_partition_lag{kafka_cluster=~\"${kafka_cluster}\",topic=~\"${topic}\",source=~\"${source}\"} @ end()))",
+          "legendFormat": "{{kafka_cluster}} / {{topic}} ({{source}}) / p{{partition}}",
           "instant": false,
           "range": true,
           "format": "time_series"

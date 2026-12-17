@@ -18,7 +18,10 @@ def test_demo_monitors_all_input_topics_from_pipeline_catalog(monkeypatch):
         assert source.topic == f"{name}.raw"
         assert source.checkpoint == f"./checkpoints/{name}"
         assert source.partitions is None
-        assert config.kafka_clusters[source.kafka].security_protocol == "SASL_PLAINTEXT"
+        assert source.kafka is None
+        assert (
+            config.kafka_clusters[config.cluster_for(source)].security_protocol == "SASL_PLAINTEXT"
+        )
 
 
 def test_provisioned_dashboard_matches_generator():

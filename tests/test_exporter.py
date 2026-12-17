@@ -6,7 +6,7 @@ import pytest
 from confluent_kafka import IsolationLevel, TopicPartition
 from prometheus_client import CollectorRegistry, generate_latest
 
-from spark_kafka_lag.config import SourceConfig
+from spark_kafka_lag.config import Config, KafkaConfig, SourceConfig
 from spark_kafka_lag.exporter import LagCollector, Snapshot, poll_source
 from spark_kafka_lag.kafka import latest_offsets
 
@@ -17,8 +17,17 @@ def make_source(**options):
     return SourceConfig(kafka="prod", topic="events", checkpoint="/state", **options)
 
 
+def make_collector(sources):
+    return LagCollector(
+        Config(
+            kafka_clusters={"prod": KafkaConfig(bootstrap_servers="localhost:9092")},
+            sources=sources,
+        )
+    )
+
+
 def collector_and_registry(**options):
-    collector = LagCollector({"spark-events": make_source(**options)})
+    collector = make_collector({"spark-events": make_source(**options)})
     registry = CollectorRegistry()
     registry.register(collector)
     return collector, registry
@@ -26,11 +35,10 @@ def collector_and_registry(**options):
 
 def test_exported_metrics_and_reset_on_failed_poll():
     name = "spark-events"
-    collector, registry = collector_and_registry(labels={"team": "data"}, consumer_group="etl")
+    collector, registry = collector_and_registry(labels={"team": "data"})
     labels = {
         "source": name,
         "kafka_cluster": "prod",
-        "consumer_group": "etl",
         "topic": "events",
         "team": "data",
     }
@@ -58,7 +66,6 @@ def test_incomplete_partitions_are_not_reported_as_zero():
     labels = {
         "source": "spark-events",
         "kafka_cluster": "prod",
-        "consumer_group": "spark-events",
         "topic": "events",
     }
     assert registry.get_sample_value(PREFIX + "partitions_without_checkpoint", labels) == 1
@@ -75,7 +82,7 @@ def test_incomplete_partitions_are_not_reported_as_zero():
 
 def test_one_source_failure_does_not_clear_others():
     source = make_source()
-    collector = LagCollector({"ok": source, "broken": source})
+    collector = make_collector({"ok": source, "broken": source})
     collector.update("ok", Snapshot.from_offsets(1, {0: 0}, {0: 4}))
     collector.update("broken", Snapshot.from_offsets(1, {0: 0}, {0: 10}))
     checkpoint = Mock()

@@ -9,7 +9,11 @@ from spark_kafka_lag.config import Config, KafkaConfig, SourceConfig, load_confi
 
 def test_example():
     config = load_config(Path(__file__).parents[1] / "config.example.yml")
-    assert config.sources["local_orders"].topic == "orders.raw"
+    source = config.sources["local_orders"]
+    assert source.topic == "orders.raw"
+    assert source.kafka is None
+    assert source.source_index is None
+    assert config.cluster_for(source) == "dev"
     assert config.kafka_clusters["dev"].security_protocol == "PLAINTEXT"
 
 
@@ -49,6 +53,16 @@ def test_unknown_cluster():
                 "sources": {"s": {"topic": "x", "kafka": "other", "checkpoint": "."}},
             }
         )
+
+
+def test_cluster_must_be_named_only_when_multiple_clusters_are_configured():
+    broker = {"bootstrap_servers": "localhost:9092"}
+    source = {"topic": "orders.raw", "checkpoint": "./state"}
+    data = {"kafka_clusters": {"dev": broker, "prod": broker}, "sources": {"orders": source}}
+    with pytest.raises(ValidationError, match="must set kafka when multiple clusters"):
+        Config.model_validate(data)
+    config = Config.model_validate({**data, "sources": {"orders": {**source, "kafka": "prod"}}})
+    assert config.cluster_for(config.sources["orders"]) == "prod"
 
 
 @pytest.mark.parametrize(

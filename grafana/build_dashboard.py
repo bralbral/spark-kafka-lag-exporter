@@ -6,12 +6,11 @@ from pathlib import Path
 DS = {"type": "prometheus", "uid": "spark-lag-prometheus"}
 FILTERS = [
     ("kafka_cluster", "Kafka cluster"),
-    ("consumer_group", "Consumer group"),
     ("topic", "Topic"),
     ("source", "Spark source"),
 ]
-KEY = "kafka_cluster, consumer_group, topic, source"
-SERIES = "{{kafka_cluster}} / {{topic}} / {{consumer_group}} ({{source}})"
+KEY = "kafka_cluster, topic, source"
+SERIES = "{{kafka_cluster}} / {{topic}} ({{source}})"
 
 
 def selector(filters=FILTERS):
@@ -195,7 +194,6 @@ def dashboard():
     table_fields = [
         ("kafka_cluster", "Kafka cluster"),
         ("topic", "Topic"),
-        ("consumer_group", "Consumer group"),
         ("source", "Spark source"),
         ("Value #B", "Lag"),
         ("Value #A", "Poll status"),
@@ -290,7 +288,7 @@ def dashboard():
         "uid": "spark-kafka-lag",
         "title": "Spark · Kafka Lag",
         "schemaVersion": 39,
-        "version": 2,
+        "version": 3,
         "editable": True,
         "refresh": "10s",
         "tags": ["spark", "kafka", "lag"],

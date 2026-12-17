@@ -105,24 +105,43 @@ def make_checkpoint(source: SourceConfig, config_dir: Path, timeout: float) -> C
     return LocalCheckpoint(config_dir / Path(location).expanduser())
 
 
-def parse_offsets(text: str, topic: str, source_index: int) -> dict[int, int]:
+def parse_offsets(text: str, topic: str, source_index: int | None = None) -> dict[int, int]:
     # Split on actual log delimiters, not on Unicode characters allowed inside JSON strings.
-    lines = text.split("\n")
-    if lines[0].strip() != "v1":
+    version, *lines = text.split("\n")
+    if version.strip() != "v1":
         raise CheckpointError("unsupported Spark offsets format; expected v1")
-    index = 2 + source_index  # the first two lines are version and metadata
-    if index >= len(lines) or lines[index].strip() in {"", "-"}:
+    entries = lines[1:]  # skip the metadata line
+    candidates: Iterable[tuple[int, str]]
+    if source_index is None:
+        candidates = enumerate(entries)
+    elif source_index >= len(entries) or entries[source_index].strip() in {"", "-"}:
         raise CheckpointError(f"no offset entry at source_index={source_index}")
-    try:
-        entry = json.loads(lines[index])
-    except ValueError as exc:
-        raise CheckpointError(f"invalid offset JSON at source_index={source_index}") from exc
-    if not isinstance(entry, dict) or not isinstance(entry.get(topic), dict):
-        raise CheckpointError(
-            f"no Kafka offsets for topic {topic!r} at source_index={source_index}"
+    else:
+        candidates = [(source_index, entries[source_index])]
+
+    offsets = None
+    for index, line in candidates:
+        if line.strip() in {"", "-"}:
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError as exc:
+            raise CheckpointError(f"invalid offset JSON at source_index={index}") from exc
+        if not isinstance(entry, dict) or not isinstance(entry.get(topic), dict):
+            continue
+        if offsets is not None:
+            raise CheckpointError(
+                f"topic {topic!r} matches multiple Spark sources; set source_index"
+            )
+        offsets = entry[topic]
+
+    if offsets is None:
+        location = (
+            f" at source_index={source_index}" if source_index is not None else " in checkpoint"
         )
+        raise CheckpointError(f"no Kafka offsets for topic {topic!r}{location}")
     result = {}
-    for partition, offset in entry[topic].items():
+    for partition, offset in offsets.items():
         if (
             not PARTITION_NAME.fullmatch(partition)
             or int(partition) > 2**31 - 1
@@ -135,7 +154,7 @@ def parse_offsets(text: str, topic: str, source_index: int) -> dict[int, int]:
 
 
 def read_committed_offsets(
-    checkpoint: Checkpoint, topic: str, source_index: int
+    checkpoint: Checkpoint, topic: str, source_index: int | None = None
 ) -> tuple[int, dict[int, int]]:
     for _ in range(2):
         try:
